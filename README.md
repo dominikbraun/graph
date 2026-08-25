@@ -155,6 +155,24 @@ fmt.Println(scc)
 [[1 2 5] [3 4 8] [6 7]]
 ```
 
+## Find all simple cycles
+
+![simple cycles](img/simple.svg)
+
+```go
+g := graph.New(graph.IntHash, graph.Directed())
+
+// Add vertices and edges ...
+
+cycles, _ := graph.SimpleCycles(g)
+
+fmt.Println(cycles)
+```
+
+```
+[[1 2 4] [2 3 5]]
+```
+
 ## Find the shortest path
 
 ![shortest path algorithm](img/dijkstra.svg)

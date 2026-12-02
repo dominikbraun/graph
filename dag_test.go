@@ -146,6 +146,14 @@ func TestDirectedStableTopologicalSort(t *testing.T) {
 			},
 			expectedOrder: []int{1, 2, 3, 4, 5, 6, 10, 20, 30, 40, 50, 60},
 		},
+		"already queued root precedes newly unlocked siblings": {
+			vertices: []int{1, 2, 3, 9},
+			edges: []Edge[int]{
+				{Source: 1, Target: 3},
+				{Source: 1, Target: 2},
+			},
+			expectedOrder: []int{1, 9, 2, 3},
+		},
 		"graph with cycle": {
 			vertices: []int{1, 2, 3},
 			edges: []Edge[int]{
@@ -478,4 +486,26 @@ func buildGraph[K comparable, T any](g *Graph[K, T], vertices []T, edges []Edge[
 	}
 
 	return nil
+}
+
+func BenchmarkTopologicalSortChain(b *testing.B) {
+	const vertices = 4043
+	g := New(IntHash, Directed())
+	for i := 0; i < vertices; i++ {
+		if err := g.AddVertex(i); err != nil {
+			b.Fatal(err)
+		}
+		if i > 0 {
+			if err := g.AddEdge(i, i-1); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := TopologicalSort(g); err != nil {
+			b.Fatal(err)
+		}
+	}
 }

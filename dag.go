@@ -18,67 +18,17 @@ import (
 // TopologicalSort only works for directed acyclic graphs. This implementation
 // works non-recursively and utilizes Kahn's algorithm.
 func TopologicalSort[K comparable, T any](g Graph[K, T]) ([]K, error) {
-	if !g.Traits().IsDirected {
-		return nil, fmt.Errorf("topological sort cannot be computed on undirected graph")
-	}
-
-	gOrder, err := g.Order()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get graph order: %w", err)
-	}
-
-	adjacencyMap, err := g.AdjacencyMap()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get adjacency map: %w", err)
-	}
-
-	predecessorMap, err := g.PredecessorMap()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get predecessor map: %w", err)
-	}
-
-	queue := make([]K, 0)
-
-	for vertex, predecessors := range predecessorMap {
-		if len(predecessors) == 0 {
-			queue = append(queue, vertex)
-			delete(predecessorMap, vertex)
-		}
-	}
-
-	order := make([]K, 0, gOrder)
-
-	for len(queue) > 0 {
-		currentVertex := queue[0]
-		queue = queue[1:]
-
-		order = append(order, currentVertex)
-
-		edgeMap := adjacencyMap[currentVertex]
-
-		for target := range edgeMap {
-
-			predecessors := predecessorMap[target]
-			delete(predecessors, currentVertex)
-
-			if len(predecessors) == 0 {
-				queue = append(queue, target)
-				delete(predecessorMap, target)
-			}
-		}
-	}
-
-	if len(order) != gOrder {
-		return nil, errors.New("topological sort cannot be computed on graph with cycles")
-	}
-
-	return order, nil
+	return topologicalSort(g, nil)
 }
 
 // StableTopologicalSort does the same as [TopologicalSort], but takes a function
 // for comparing (and then ordering) two given vertices. This allows for a stable
 // and deterministic output even for graphs with multiple topological orderings.
 func StableTopologicalSort[K comparable, T any](g Graph[K, T], less func(K, K) bool) ([]K, error) {
+	return topologicalSort(g, less)
+}
+
+func topologicalSort[K comparable, T any](g Graph[K, T], less func(K, K) bool) ([]K, error) {
 	if !g.Traits().IsDirected {
 		return nil, fmt.Errorf("topological sort cannot be computed on undirected graph")
 	}
@@ -93,52 +43,38 @@ func StableTopologicalSort[K comparable, T any](g Graph[K, T], less func(K, K) b
 		return nil, fmt.Errorf("failed to get adjacency map: %w", err)
 	}
 
-	predecessorMap, err := g.PredecessorMap()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get predecessor map: %w", err)
-	}
-
-	queue := make([]K, 0)
-
-	for vertex, predecessors := range predecessorMap {
-		if len(predecessors) == 0 {
-			queue = append(queue, vertex)
-			delete(predecessorMap, vertex)
+	inDegree := make(map[K]int, gOrder)
+	for _, successors := range adjacencyMap {
+		for target := range successors {
+			inDegree[target]++
 		}
 	}
 
 	order := make([]K, 0, gOrder)
+	for vertex := range adjacencyMap {
+		if inDegree[vertex] == 0 {
+			order = append(order, vertex)
+		}
+	}
 
-	sort.Slice(queue, func(i, j int) bool {
-		return less(queue[i], queue[j])
-	})
+	sortFrontier := func(frontier []K) {
+		if less != nil && len(frontier) > 1 {
+			sort.Slice(frontier, func(i, j int) bool { return less(frontier[i], frontier[j]) })
+		}
+	}
+	sortFrontier(order)
 
-	for len(queue) > 0 {
-		currentVertex := queue[0]
-		queue = queue[1:]
-
-		order = append(order, currentVertex)
-
-		frontier := make([]K, 0)
-
-		edgeMap := adjacencyMap[currentVertex]
-
-		for target := range edgeMap {
-
-			predecessors := predecessorMap[target]
-			delete(predecessors, currentVertex)
-
-			if len(predecessors) == 0 {
-				frontier = append(frontier, target)
-				delete(predecessorMap, target)
+	// The unvisited suffix of order is the FIFO queue. Only the vertices
+	// unlocked by the current vertex need sorting for a stable traversal.
+	for i := 0; i < len(order); i++ {
+		first := len(order)
+		for target := range adjacencyMap[order[i]] {
+			inDegree[target]--
+			if inDegree[target] == 0 {
+				order = append(order, target)
 			}
 		}
-
-		sort.Slice(frontier, func(i, j int) bool {
-			return less(frontier[i], frontier[j])
-		})
-
-		queue = append(queue, frontier...)
+		sortFrontier(order[first:])
 	}
 
 	if len(order) != gOrder {

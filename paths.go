@@ -214,13 +214,16 @@ func findSCC[K comparable](vertexHash K, state *sccState[K]) {
 	// head vertex of a strongly connected component that's shaped by the vertex
 	// and all vertices on the stack.
 	if state.lowlink[vertexHash] == state.index[vertexHash] {
-		var hash K
 		var component []K
 
-		for hash != vertexHash {
-			hash, _ = state.stack.pop()
+		for {
+			hash, _ := state.stack.pop()
 
 			component = append(component, hash)
+
+			if hash == vertexHash {
+				break
+			}
 		}
 
 		state.components = append(state.components, component)

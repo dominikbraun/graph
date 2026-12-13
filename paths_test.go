@@ -499,6 +499,65 @@ func TestUndirectedStronglyConnectedComponents(t *testing.T) {
 	}
 }
 
+func TestDirectedStronglyConnectedComponentsWithZeroValueHash(t *testing.T) {
+	// Regression test: a vertex whose hash equals the zero value of K (e.g. the
+	// integer 0) must be returned in its strongly connected component. Here 0 is
+	// a singleton SCC, while 1 and 2 form a second SCC.
+	tests := map[string]struct {
+		vertices     []int
+		edges        []Edge[int]
+		expectedSCCs [][]int
+	}{
+		"singleton SCC with zero-value hash": {
+			vertices: []int{0, 1, 2},
+			edges: []Edge[int]{
+				{Source: 0, Target: 1},
+				{Source: 1, Target: 2},
+				{Source: 2, Target: 1},
+			},
+			expectedSCCs: [][]int{{0}, {1, 2}},
+		},
+	}
+
+	for name, test := range tests {
+		graph := New(IntHash, Directed())
+
+		for _, vertex := range test.vertices {
+			_ = graph.AddVertex(vertex)
+		}
+
+		for _, edge := range test.edges {
+			if err := graph.AddEdge(edge.Source, edge.Target); err != nil {
+				t.Fatalf("%s: failed to add edge: %s", name, err.Error())
+			}
+		}
+
+		sccs, err := StronglyConnectedComponents(graph)
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %s", name, err.Error())
+		}
+
+		for _, scc := range sccs {
+			if len(scc) == 0 {
+				t.Errorf("%s: got an empty strongly connected component: %v", name, sccs)
+			}
+		}
+
+		matchedSCCs := 0
+		for _, scc := range sccs {
+			for _, expectedSCC := range test.expectedSCCs {
+				if slicesAreEqual(scc, expectedSCC) {
+					matchedSCCs++
+				}
+			}
+		}
+
+		if matchedSCCs != len(test.expectedSCCs) {
+			t.Errorf("%s: expected SCCs don't match: expected %v, got %v", name, test.expectedSCCs, sccs)
+		}
+	}
+}
+
 func TestAllPathsBetween(t *testing.T) {
 	type args[K comparable, T any] struct {
 		g     Graph[K, T]

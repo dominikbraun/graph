@@ -3,6 +3,7 @@ package graph
 import (
 	"reflect"
 	"sort"
+	"strconv"
 	"testing"
 )
 
@@ -155,6 +156,36 @@ func TestUndirectedCreatesCycle(t *testing.T) {
 		if createsCycle != test.createsCycle {
 			t.Errorf("%s: cycle expectancy doesn't match: expected %v, got %v", name, test.createsCycle, createsCycle)
 		}
+	}
+}
+
+func BenchmarkShortestPathChain(b *testing.B) {
+	for _, n := range []int{128, 1024, 4096} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			g := New(IntHash, Directed())
+			for i := 0; i < n; i++ {
+				if err := g.AddVertex(i); err != nil {
+					b.Fatal(err)
+				}
+				if i > 0 {
+					if err := g.AddEdge(i-1, i); err != nil {
+						b.Fatal(err)
+					}
+				}
+			}
+
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				path, err := ShortestPath(g, 0, n-1)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if len(path) != n || path[0] != 0 || path[n-1] != n-1 {
+					b.Fatal("unexpected path through chain")
+				}
+			}
+		})
 	}
 }
 

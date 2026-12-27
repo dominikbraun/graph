@@ -121,15 +121,18 @@ func ShortestPath[K comparable, T any](g Graph[K, T], source, target K) ([]K, er
 	current := target
 
 	for current != source {
-		// If the current vertex is not present in bestPredecessors, current is
-		// set to the zero value of K. Without this check, this would lead to an
-		// endless prepending of zero values to the path. Also, the target would
-		// not be reachable from one of the preceding vertices.
-		if _, ok := bestPredecessors[current]; !ok {
+		// The zero value of K can itself be a valid predecessor.
+		predecessor, ok := bestPredecessors[current]
+		if !ok {
 			return nil, ErrTargetNotReachable
 		}
-		current = bestPredecessors[current]
-		path = append([]K{current}, path...)
+		current = predecessor
+		path = append(path, current)
+	}
+
+	// Reverse once instead of copying the whole path for each predecessor.
+	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+		path[i], path[j] = path[j], path[i]
 	}
 
 	return path, nil

@@ -256,13 +256,13 @@ func TestStack_push(t *testing.T) {
 }
 
 func TestStack_pop(t *testing.T) {
-	type testCase[T comparable] struct {
+	type popTestCase[T comparable] struct {
 		name     string
 		elements []int
 		want     T
 		wantErr  bool
 	}
-	tests := []testCase[int]{
+	tests := []popTestCase[int]{
 		{
 			"pop element",
 			[]int{1, 2, 3, 4, 5, 6},
